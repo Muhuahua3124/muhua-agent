@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+agent.env
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.idea/

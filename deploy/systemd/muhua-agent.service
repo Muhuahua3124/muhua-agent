@@ -1,0 +1,55 @@
+# /etc/systemd/system/muhua-agent.service
+#
+# 安装：
+#   sudo install -m 644 /opt/muhua-agent/deploy/systemd/muhua-agent.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now muhua-agent
+#   sudo journalctl -u muhua-agent -f
+#
+# 说明：
+#   - 用 gunicorn，不要用 app.py 里的 Flask 开发服务器
+#   - 只监听 127.0.0.1，公网请求必须经 Nginx 的 /api/ 反代进来
+#   - 单 worker + 8 线程：SQLite 写并发很小，模型对象只初始化一次；
+#     SSE 流式回复会占住线程，线程数就是同时生成回复的上限
+#   - 代码目录 /opt/muhua-agent 归 root 所有，服务用户只读；
+#     数据目录 /var/lib/muhua-agent 归 www-data 所有、可写
+
+[Unit]
+Description=muhua-agent API (Flask + LangChain)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/muhua-agent
+
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=/etc/muhua-agent/agent.env
+
+ExecStart=/opt/muhua-agent/.venv/bin/gunicorn --bind 127.0.0.1:8787 --workers 1 --threads 8 --timeout 300 --graceful-timeout 30 --access-logfile - --error-logfile - "app:create_app()"
+
+Restart=always
+RestartSec=3
+TimeoutStopSec=40
+KillSignal=SIGTERM
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=muhua-agent
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/muhua-agent
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryMax=1G
+
+[Install]
+WantedBy=multi-user.target
