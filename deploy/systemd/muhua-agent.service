@@ -28,8 +28,10 @@ WorkingDirectory=/opt/muhua-agent
 Environment=PYTHONDONTWRITEBYTECODE=1
 Environment=PYTHONUNBUFFERED=1
 EnvironmentFile=/etc/muhua-agent/agent.env
+# SQLite 数据库文件只有属主可读写（目录已限制为 750）
+UMask=0027
 
-ExecStart=/opt/muhua-agent/.venv/bin/gunicorn --bind 127.0.0.1:8787 --workers 1 --threads 8 --timeout 300 --graceful-timeout 30 --access-logfile - --error-logfile - "app:create_app()"
+ExecStart=/opt/muhua-agent/.venv/bin/gunicorn --bind 127.0.0.1:8787 --workers 1 --threads 8 --timeout 300 --graceful-timeout 30 --access-logfile - --error-logfile - --no-control-socket "app:create_app()"
 
 Restart=always
 RestartSec=3
